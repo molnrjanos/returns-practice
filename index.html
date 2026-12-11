@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Returns, time series, indices: practice lab</title>
+    <meta
+      name="claude:search"
+      content="An interactive finance teaching lab with seven tabs: arithmetic vs geometric average return, estimating drift vs volatility, lognormal price paths, volatility measurement, an AMM liquidity pool, a binomial option tree and fat tails from changing volatility. Users move sliders and press buttons to run simulations and see charts and statistics update. Styled like a newspaper graphics page."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:wght@600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="band top">
+      <div class="mark"></div>
+      <h1>Returns, time series, indices: practice lab</h1>
+      <p>
+        Seven small models from the practice class. Change the inputs and everything recalculates;
+        every random draw is new.
+      </p>
+      <nav class="tabs" id="tabs">
+        <a href="#average">1. Average return</a><a href="#drift">2. Drift vs σ</a
+        ><a href="#paths">3. Paths &amp; lognormal</a><a href="#vol">4. Measuring volatility</a
+        ><a href="#amm">5. AMM pool</a><a href="#tree">6. Binomial tree</a
+        ><a href="#tails">7. Changing σ → fat tails</a>
+      </nav>
+    </header>
+    <main class="band">
+      <!-- 1 -->
+      <section class="tab" id="t-average">
+        <div class="grid">
+          <div class="card">
+            <h2>Return series</h2>
+            <label for="a-in">Annual discrete returns in %, comma separated</label>
+            <input type="text" id="a-in" value="20, -10, 30, -50, 20" />
+            <div class="btns">
+              <button id="a-go">Calculate</button
+              ><button class="alt" id="a-r20">Random, σ ≈ 20%</button
+              ><button class="alt" id="a-r45">Random, σ ≈ 45%</button
+              ><button class="warn" id="a-lev">3x leverage</button
+              ><button class="grey" id="a-reset">Back to original</button>
+            </div>
+            <div class="tiles" id="a-tiles"></div>
+            <p class="note" id="a-txt"></p>
+          </div>
+          <div class="card">
+            <h2>Wealth path (start 100)</h2>
+            <div class="fig"><canvas id="a-ch"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="scroll"><table id="a-tab"></table></div>
+          <div class="q">
+            Questions for class: why is the geometric mean always smaller? What happens to the gap
+            if you multiply the series by 3? After how many years does the gap become visible with
+            20% volatility?
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 -->
+      <section class="tab" id="t-drift">
+        <div class="grid">
+          <div class="card">
+            <h2>True parameters and sample</h2>
+            <label for="d-g">Annual drift g (log return), %: <b id="d-gv"></b></label
+            ><input type="range" id="d-g" min="-5" max="15" step="0.5" value="3" />
+            <label for="d-s">Annual σ, %: <b id="d-sv"></b></label
+            ><input type="range" id="d-s" min="5" max="60" step="1" value="20" />
+            <label for="d-T">Sample length T, years: <b id="d-Tv"></b></label
+            ><input type="range" id="d-T" min="1" max="100" step="1" value="10" />
+            <label for="d-f">Sampling</label
+            ><select id="d-f">
+              <option value="252">daily (252/year)</option>
+              <option value="52">weekly (52/year)</option>
+              <option value="12">monthly (12/year)</option>
+              <option value="1">annual (1/year)</option>
+            </select>
+            <label for="d-n">Repetitions (how many "worlds" we simulate)</label
+            ><input type="number" id="d-n" value="2000" min="100" max="5000" />
+            <div class="btns"><button id="d-go">Simulate</button></div>
+            <div class="tiles" id="d-tiles"></div>
+            <p class="note">
+              Each repetition generates one T-year path and estimates g and σ from it. The
+              histograms show how widely the estimates scatter around the true values.
+            </p>
+            <p class="note" id="d-fast" hidden>
+              Long samples: to stay fast, ĝ and σ̂ are drawn from their exact distributions (ĝ ~ N(g,
+              σ/√T), σ̂² ~ σ²χ²(n−1)/(n−1)) instead of simulating every day. The result is the same.
+            </p>
+          </div>
+          <div class="card">
+            <h2>One path out of many</h2>
+            <div class="fig"><canvas id="d-path"></canvas></div>
+            <div class="btns">
+              <button class="alt" id="d-another">Another path with the same settings</button>
+            </div>
+            <p class="note" id="d-ptxt"></p>
+          </div>
+        </div>
+        <div class="grid even">
+          <div class="card">
+            <h3>Distribution of ĝ estimates</h3>
+            <div class="fig s"><canvas id="d-hg"></canvas></div>
+          </div>
+          <div class="card">
+            <h3>Distribution of σ̂ estimates</h3>
+            <div class="fig s"><canvas id="d-hs"></canvas></div>
+          </div>
+        </div>
+        <div class="grid even">
+          <div class="card">
+            <h2>Game: guess the drift</h2>
+            <p class="note">
+              σ = 20%, T = 10 years, daily data. The true g is random between −5% and +15%. Look at
+              the path, guess, then reveal.
+            </p>
+            <div class="btns">
+              <button id="gm-new">New path</button
+              ><button class="alt" id="gm-pos">Drift is positive</button
+              ><button class="warn" id="gm-neg">Drift is negative</button>
+            </div>
+            <div class="q" id="gm-txt">Press "New path".</div>
+            <p class="note" id="gm-score"></p>
+          </div>
+          <div class="card">
+            <h2>The drawn path</h2>
+            <div class="fig s"><canvas id="gm-ch"></canvas></div>
+          </div>
+        </div>
+        <div class="grid even">
+          <div class="card">
+            <h2>Fixed endpoints, changing σ</h2>
+            <p class="note">
+              The path starts at 100 and ends at 200 after 10 years, whatever you do with the
+              slider. Same random noise, only its size changes.
+            </p>
+            <label for="b-s">Annual σ, %: <b id="b-sv"></b></label
+            ><input type="range" id="b-s" min="0" max="60" step="1" value="20" />
+            <div class="tiles" id="b-tiles"></div>
+            <p class="note">
+              ĝ = ln(P<sub>T</sub>/P<sub>0</sub>)/T depends only on the two endpoints. The 2,519
+              prices in between say nothing about the drift and everything about σ.
+            </p>
+            <div class="btns"><button class="alt" id="b-new">New noise</button></div>
+          </div>
+          <div class="card">
+            <h2>Brownian bridge from 100 to 200</h2>
+            <div class="fig s"><canvas id="b-ch"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="q" style="border-left-color: var(--grn); margin-top: 0">
+            Task: with T = 10, switch the sampling from daily to annual. What happens to the two
+            histograms? Then go back to daily and push T to 100 years. When does the sign of the
+            drift become certain?
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 -->
+      <section class="tab" id="t-paths">
+        <div class="grid">
+          <div class="card">
+            <h2>Independent normal log returns</h2>
+            <label for="p-g">Annual drift g (log), %: <b id="p-gv"></b></label
+            ><input type="range" id="p-g" min="-10" max="20" step="0.5" value="6" />
+            <label for="p-s">Annual σ, %: <b id="p-sv"></b></label
+            ><input type="range" id="p-s" min="5" max="60" value="19" />
+            <label for="p-T">Horizon T, years: <b id="p-Tv"></b></label
+            ><input type="range" id="p-T" min="1" max="30" value="10" />
+            <label for="p-n">Number of paths drawn</label
+            ><input type="number" id="p-n" value="60" min="5" max="300" />
+            <label style="display: flex; gap: 8px; align-items: center; color: var(--ink)"
+              ><input type="checkbox" id="p-log" style="width: 20px; height: 20px" /> log scale for
+              the paths</label
+            >
+            <div class="btns"><button id="p-go">Simulate</button></div>
+            <div class="tiles" id="p-tiles"></div>
+            <p class="note">
+              Σr at T is normal with mean gT and st.dev. σ√T, so P<sub>T</sub> = 100·e<sup>Σr</sup>
+              is lognormal. Mode 100·e<sup>(g−σ²)T</sup> &lt; median 100·e<sup>gT</sup> &lt; mean
+              100·e<sup>(g+σ²/2)T</sup>.
+            </p>
+          </div>
+          <div class="card">
+            <h2>Paths (P<sub>0</sub> = 100), red: median and ±2σ√t band</h2>
+            <div class="fig"><canvas id="p-ch"></canvas></div>
+            <label for="p-w">Period shown: <b id="p-wv"></b> years</label
+            ><input type="range" id="p-w" min="0.5" max="10" step="0.5" value="10" />
+          </div>
+        </div>
+        <div class="grid even">
+          <div class="card">
+            <h3>Distribution of Σr at T (20,000 paths)</h3>
+            <div class="fig s"><canvas id="p-h1"></canvas></div>
+          </div>
+          <div class="card">
+            <h3>Distribution of P<sub>T</sub>: mode, median, mean</h3>
+            <div class="fig s"><canvas id="p-h2"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="q" style="border-left-color: var(--grn); margin-top: 0">
+            Task: at T = 1 the two histograms have almost the same shape. Push T to 30: what happens
+            to the median and the mean? How many paths end below 100? Compare with Φ(−g√T/σ).
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 -->
+      <section class="tab" id="t-vol">
+        <div class="grid">
+          <div class="card">
+            <h2>Data and method</h2>
+            <label for="v-src">Data source</label>
+            <select id="v-src">
+              <option value="ndx">Nasdaq-100 daily log returns, 1985–2025 (real)</option>
+              <option value="garch">simulated GARCH(1,1) (volatility clustering)</option>
+              <option value="iid">simulated iid normal, σ = 20%</option>
+            </select>
+
+            <label for="v-a">Rolling window, days: <b id="v-av"></b></label
+            ><input type="range" id="v-a" min="5" max="250" value="20" />
+            <label for="v-l">EWMA λ: <b id="v-lv"></b></label
+            ><input type="range" id="v-l" min="0.80" max="0.995" step="0.005" value="0.94" />
+            <label for="v-s">Shown period starts: <b id="v-sv"></b></label
+            ><input type="range" id="v-s" min="0" max="100" value="0" />
+            <label for="v-e">Shown period ends: <b id="v-ev"></b></label
+            ><input type="range" id="v-e" min="0" max="100" value="100" />
+            <div class="tiles" id="v-tiles"></div>
+            <p class="note">
+              EWMA: σ²<sub>t</sub> = λσ²<sub>t−1</sub> + (1 − λ)r²<sub>t−1</sub>. Half-life
+              ln(0.5)/ln(λ) days. Standard error of a rolling window ≈ σ/√(2n).
+            </p>
+          </div>
+          <div class="card">
+            <h2>Annualised volatility, %</h2>
+            <div class="fig"><canvas id="v-ch"></canvas></div>
+            <h3 style="margin-top: 14px">Price (start = 100), same time axis</h3>
+            <div class="fig s"><canvas id="v-px"></canvas></div>
+          </div>
+        </div>
+        <div class="grid even">
+          <div class="card">
+            <h3>Autocorrelation of returns</h3>
+            <div class="fig s"><canvas id="v-acf"></canvas></div>
+          </div>
+          <div class="card">
+            <h3>Autocorrelation of squared returns</h3>
+            <div class="fig s"><canvas id="v-acf2"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Where do fat tails come from? Daily vs monthly returns, real and shuffled order</h2>
+          <p class="note">
+            In the middle we shuffle the days at random and add them up 21 at a time: if days were
+            independent, real monthly returns would look like this. Density on a log scale; dashed:
+            standard normal.
+          </p>
+          <div class="btns"><button class="alt" id="v-shuf">Shuffle again</button></div>
+          <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr))">
+            <div>
+              <div class="fig s"><canvas id="v-f1"></canvas></div>
+              <p class="note" id="v-f1t"></p>
+            </div>
+            <div>
+              <div class="fig s"><canvas id="v-f2"></canvas></div>
+              <p class="note" id="v-f2t"></p>
+            </div>
+            <div>
+              <div class="fig s"><canvas id="v-f3"></canvas></div>
+              <p class="note" id="v-f3t"></p>
+            </div>
+          </div>
+          <div class="q">
+            Task: switch to the iid data. What do the rolling window and EWMA do if volatility
+            really is constant? What does the ACF look like? Then GARCH: where does the clustering
+            show? Finally the real Nasdaq-100 data: how many days after the March 2020 shock does
+            the 20-day estimate drop back, and why exactly then?
+          </div>
+        </div>
+      </section>
+
+      <!-- 5 -->
+      <section class="tab" id="t-amm">
+        <div class="grid">
+          <div class="card">
+            <h2>Pool state</h2>
+            <div class="tiles" id="m-tiles"></div>
+            <label for="m-fee">Swap fee, %</label
+            ><input type="number" id="m-fee" value="0.3" step="0.05" min="0" max="5" />
+            <h3 style="margin-top: 16px">Operations</h3>
+            <label for="m-sell">Trader sells ETH (ETH amount)</label
+            ><input type="number" id="m-sell" value="10" min="0" />
+            <div class="btns"><button id="m-sellb">ETH → USDC</button></div>
+            <label for="m-buy">Trader buys ETH (USDC amount)</label
+            ><input type="number" id="m-buy" value="20000" min="0" />
+            <div class="btns"><button id="m-buyb">USDC → ETH</button></div>
+            <label for="m-dep">New LP deposit (ETH; USDC comes in the pool's ratio)</label
+            ><input type="number" id="m-dep" value="10" min="0" />
+            <div class="btns"><button class="alt" id="m-depb">Deposit</button></div>
+            <label for="m-wd">Tracked LP withdraws (% of its share)</label
+            ><input type="number" id="m-wd" value="100" min="0" max="100" />
+            <div class="btns"><button class="alt" id="m-wdb">Withdraw</button></div>
+            <label for="m-ext">External market price (USDC/ETH) and arbitrage</label
+            ><input type="number" id="m-ext" value="2500" min="1" />
+            <div class="btns">
+              <button class="warn" id="m-arb">Arbitrageur adjusts</button
+              ><button class="grey" id="m-reset">Reset</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>x · y = k: the pool moves along the hyperbola</h2>
+            <div class="fig"><canvas id="m-ch"></canvas></div>
+            <div class="q">
+              Starting pool: 90 ETH and 180,000 USDC. The tracked LP adds 10 ETH + 20,000 USDC
+              (10%).
+            </div>
+          </div>
+        </div>
+        <div class="grid even">
+          <div class="card">
+            <h2>Tracked LP: 10 ETH + 20,000 USDC deposited at a price of 2,000</h2>
+            <div class="scroll"><table id="m-lp"></table></div>
+            <p class="note">
+              IL = LP value / hold value − 1, without fees. "LP value" is the share of the reserves
+              at the pool's current price; fees stay in the pool, so they raise the share's value.
+            </p>
+          </div>
+          <div class="card">
+            <h2>Random order flow</h2>
+            <label for="m-n">Number of trades</label
+            ><input type="number" id="m-n" value="1500" min="10" max="20000" />
+            <label for="m-sz">Typical size, % of reserve (σ): <b id="m-szv"></b></label
+            ><input type="range" id="m-sz" min="0.5" max="20" step="0.5" value="5" />
+            <label for="m-dr">External price drift per year, %: <b id="m-drv"></b></label
+            ><input type="range" id="m-dr" min="-100" max="100" step="5" value="0" />
+            <label style="display: flex; gap: 8px; align-items: center; color: var(--ink)"
+              ><input type="checkbox" id="m-arbon" checked style="width: 20px; height: 20px" />
+              arbitrageur aligns the pool with the external price after every round (external price:
+              random walk, σ = 60%/year, one trade per day)</label
+            >
+            <div class="btns">
+              <button id="m-run">Run all</button><button class="alt" id="m-one">One trade</button
+              ><button class="warn" id="m-play">Replay, 200 steps</button>
+            </div>
+            <p class="note">
+              Without arbitrage, the pool price wanders with the order flow. With arbitrage it
+              follows the external price, and the LP suffers impermanent loss while earning fees.
+            </p>
+          </div>
+        </div>
+        <div class="grid even">
+          <div class="card">
+            <h3>Pool price (USDC/ETH)</h3>
+            <div class="fig s"><canvas id="m-pp"></canvas></div>
+          </div>
+          <div class="card">
+            <h3>Tracked LP: value vs holding (left), fee income (right), USDC</h3>
+            <div class="fig s"><canvas id="m-lv"></canvas></div>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom: 20px">
+          <h2>Fees vs impermanent loss: when is it worth being an LP?</h2>
+          <p class="note">
+            Each cell is a separate simulation: fresh pool, 500 trades, with arbitrage, external
+            drift 0. Rows: annual volatility of the external price. Columns: typical trade size as %
+            of the reserve (volume). Value: the tracked LP's result vs holding, fees included
+            (average of 3 runs). Green: fees covered the IL.
+          </p>
+          <div class="btns"><button id="m-map">Compute the map</button></div>
+          <div class="scroll"><table id="m-mapt"></table></div>
+        </div>
+        <div class="card">
+          <h2>Event log</h2>
+          <pre
+            id="m-log"
+            style="
+              background: var(--bg);
+              padding: 10px;
+              border-radius: 4px;
+              max-height: 220px;
+              overflow: auto;
+              font-size: 13px;
+              margin: 0;
+              white-space: pre-wrap;
+            "
+          ></pre>
+          <div class="q">
+            Task: run 1,500 trades without arbitrage. Did the LP win? Now switch on arbitrage with 0
+            drift: do the fees cover the IL? Finally set +60% drift: how much does the LP leave on
+            the table compared with holding?
+          </div>
+        </div>
+      </section>
+
+      <!-- 6 -->
+      <section class="tab" id="t-tree">
+        <div class="grid">
+          <div class="card">
+            <h2>Up or down: the binomial tree</h2>
+            <label for="bt-n">Steps within one year, n: <b id="bt-nv"></b></label
+            ><input type="range" id="bt-n" min="1" max="250" value="4" />
+            <label for="bt-s">Annual σ, %: <b id="bt-sv"></b></label
+            ><input type="range" id="bt-s" min="5" max="60" value="19" />
+            <label for="bt-g">Annual drift g, %: <b id="bt-gv"></b></label
+            ><input type="range" id="bt-g" min="-10" max="20" step="0.5" value="6" />
+            <div class="tiles" id="bt-tiles"></div>
+            <p class="note">
+              At each step P → P·u or P/u, where u = e<sup>σ√Δt</sup> and p = ½(1 + g√Δt/σ). After k
+              up moves P = 100·u<sup>2k−n</sup>. The log return is a linear function of a binomial
+              variable, so as n → ∞ it becomes normal and the price lognormal. The same tree is the
+              basis of option pricing (see below).
+            </p>
+          </div>
+          <div class="card">
+            <h2>The tree (drawn for n ≤ 8)</h2>
+            <div class="fig" id="bt-fig">
+              <svg id="bt-svg" role="img" aria-label="Binomial price tree"></svg>
+            </div>
+            <p class="note">Green circles: final outcomes, sized by probability.</p>
+          </div>
+        </div>
+        <div class="grid even">
+          <div class="card">
+            <h3>Distribution of P₁: binomial probabilities and the lognormal density</h3>
+            <div class="fig s"><canvas id="bt-h1"></canvas></div>
+          </div>
+          <div class="card">
+            <h3>Distribution of ln(P₁/P₀) and the normal density</h3>
+            <div class="fig s"><canvas id="bt-h2"></canvas></div>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom: 24px">
+          <div class="q" style="border-left-color: var(--grn); margin-top: 0">
+            Task: for n = 1, 2, 4, work out the possible prices in your head. Why are the two
+            outcomes not symmetric around 100 even at n = 1? Push n to 50, then to 250: which
+            histogram becomes "normal" first? What happens if you set σ to 60%?
+          </div>
+        </div>
+        <h2 style="margin: 8px 0 14px; font-size: 26px">
+          Extra: pricing an option on the same tree
+        </h2>
+        <div class="grid">
+          <div class="card">
+            <h2>Cox–Ross–Rubinstein tree</h2>
+            <label for="o-S">S0: <b id="o-Sv"></b></label
+            ><input type="range" id="o-S" min="50" max="150" value="100" />
+            <label for="o-K">Strike K: <b id="o-Kv"></b></label
+            ><input type="range" id="o-K" min="50" max="150" value="100" />
+            <label for="o-r">r, %: <b id="o-rv"></b></label
+            ><input type="range" id="o-r" min="0" max="15" step="0.5" value="5" />
+            <label for="o-s">σ, %: <b id="o-sv"></b></label
+            ><input type="range" id="o-s" min="5" max="80" value="25" />
+            <label for="o-T">T, years: <b id="o-Tv"></b></label
+            ><input type="range" id="o-T" min="0.25" max="5" step="0.25" value="1" />
+            <label for="o-N">Steps N: <b id="o-Nv"></b></label
+            ><input type="range" id="o-N" min="1" max="8" value="4" />
+            <label for="o-ty">Option shown in the tree</label
+            ><select id="o-ty">
+              <option value="ec">European call</option>
+              <option value="ap">American put</option>
+              <option value="ep">European put</option>
+            </select>
+            <div class="tiles" id="o-tiles"></div>
+          </div>
+          <div class="card">
+            <h2>Convergence to Black–Scholes</h2>
+            <div class="fig"><canvas id="o-ch"></canvas></div>
+            <p class="note">
+              u = e<sup>σ√dt</sup>, d = 1/u, p = (e<sup>r·dt</sup> − d)/(u − d). Values are
+              discounted expected values under p, worked backwards from maturity.
+            </p>
+          </div>
+        </div>
+        <div class="card">
+          <h3>The tree: stock price / option value (outlined: early exercise)</h3>
+          <div class="scroll"><table class="tree" id="o-tab"></table></div>
+        </div>
+      </section>
+
+      <!-- 7 -->
+      <section class="tab" id="t-tails">
+        <div class="grid">
+          <div class="card">
+            <h2>Mixture of normals</h2>
+            <p class="note">
+              For each day we first draw a volatility, then a return from the normal distribution
+              with that σ. If σ is the same every day, returns are normal. If σ fluctuates, the
+              mixture of many bells of different widths is peaked and fat-tailed.
+            </p>
+            <label for="mx-s">Typical annual σ, %: <b id="mx-sv"></b></label
+            ><input type="range" id="mx-s" min="5" max="60" value="20" />
+            <label for="mx-d"
+              >Day-to-day fluctuation of σ, d (st. dev. of ln σ): <b id="mx-dv"></b></label
+            ><input type="range" id="mx-d" min="0" max="1.5" step="0.05" value="0.5" />
+            <div class="btns">
+              <button id="mx-1">One day</button><button class="alt" id="mx-100">100 days</button
+              ><button class="alt" id="mx-5000">5,000 days</button
+              ><button class="grey" id="mx-clr">Clear</button>
+            </div>
+            <label style="display: flex; gap: 8px; align-items: center; color: var(--ink)"
+              ><input type="checkbox" id="mx-log" style="width: 20px; height: 20px" /> density on a
+              log scale (to see the tails)</label
+            >
+            <div class="q" id="mx-msg">Press "One day".</div>
+          </div>
+          <div class="card">
+            <h2>Today's bell: N(0, σ<sub>t</sub>/√252), fixed axis</h2>
+            <div class="fig"><canvas id="mx-bell"></canvas></div>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom: 20px">
+          <h3>
+            Histogram of the daily returns drawn so far; dashed: normal with the same st. dev.
+          </h3>
+          <div class="fig"><canvas id="mx-h"></canvas></div>
+        </div>
+        <div class="card" style="margin-bottom: 24px">
+          <div class="q" style="border-left-color: var(--grn); margin-top: 0">
+            Task: set the fluctuation to 0 and draw 5,000 days: normal. Then set it to 0.5 and draw
+            another 5,000: the middle is more peaked and the tails fatter, yet every single day was
+            normal. Switch on the log scale. Compare the kurtosis with the Nasdaq's real value of
+            7.8: how much fluctuation does it take?
+          </div>
+        </div>
+        <h2 style="margin: 8px 0 14px; font-size: 26px">Extra: regime switching and GARCH</h2>
+        <div class="grid">
+          <div class="card">
+            <h2>Normal shocks, changing σ</h2>
+            <label for="f-l">Calm σ, %: <b id="f-lv"></b></label
+            ><input type="range" id="f-l" min="5" max="30" value="12" />
+            <label for="f-h">Crisis σ, %: <b id="f-hv"></b></label
+            ><input type="range" id="f-h" min="20" max="100" value="45" />
+            <label for="f-p">Share of crisis days, %: <b id="f-pv"></b></label
+            ><input type="range" id="f-p" min="1" max="50" value="10" />
+            <label for="f-a">GARCH α: <b id="f-av"></b></label
+            ><input type="range" id="f-a" min="0" max="0.25" step="0.01" value="0.08" />
+            <label for="f-b">GARCH β: <b id="f-bv"></b></label
+            ><input type="range" id="f-b" min="0.5" max="0.98" step="0.01" value="0.9" />
+            <div class="btns"><button id="f-go">New 5,000 days</button></div>
+            <div class="scroll"><table id="f-tab"></table></div>
+            <p class="note">
+              Every daily shock is normal. Only σ changes, yet the mixture has a taller peak and far
+              more extreme days than a normal with the same overall σ.
+            </p>
+          </div>
+          <div class="card">
+            <h2>Standardised returns, log scale</h2>
+            <div class="fig"><canvas id="f-h1"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Daily returns: constant σ vs regime switch vs GARCH (first 1,000 days)</h3>
+          <div class="fig s"><canvas id="f-ts"></canvas></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
