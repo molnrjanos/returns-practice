@@ -6,6 +6,9 @@ An interactive, browser-based lab for core quantitative finance concepts: averag
 
 ![Screenshot](https://github.com/molnrjanos/returns-practice/blob/main/images/index2.png)
 
+
+
+![](https://github.com/molnrjanos/returns-practice/blob/main/images/returnshtml.mp4)
 ---
 
 ## Why I built it
