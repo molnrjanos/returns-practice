@@ -4,7 +4,7 @@ An interactive, browser-based lab for core quantitative finance concepts: averag
 
 
 
-![Screenshot](screenshots/overview.png)
+![Screenshot](https://github.com/molnrjanos/returns-practice/blob/main/images/index2.png)
 
 ---
 
@@ -82,7 +82,7 @@ If the file is missing, tab 4 falls back to simulated GARCH data.
 ```
 
 ---
-
+![](https://github.com/molnrjanos/returns-practice/blob/main/images/index1.png)
 
 
 **[János Molnár]**, MSc Finance student, ELTE Budapest
